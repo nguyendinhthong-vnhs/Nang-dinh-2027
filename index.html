@@ -1,0 +1,97 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATCO Quiz – Ôn thi năng định</title>
+<style>
+:root{--d:#5C0A0A;--r:#B91C1C;--o:#E85D04;--y:#FACC15;--c:#FFF7E6}
+*{box-sizing:border-box}body{margin:0;background:var(--c);color:var(--d);font:16px/1.55 system-ui,"Segoe UI",sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--d);color:var(--c);display:flex;gap:14px;align-items:center;padding:10px 4vw;border-bottom:4px solid var(--o)}
+header b{flex:1;letter-spacing:.04em}
+button,select{font:inherit;cursor:pointer;border:2px solid var(--r);border-radius:99px;padding:6px 16px;background:0;color:var(--r)}
+button.main{background:var(--r);color:var(--c)}header button{border-color:var(--y);color:var(--y)}header .main{background:var(--y);color:var(--d)}
+#clock{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c2,var(--y)) var(--p,100%),#ffffff30 0)}
+#clock span{width:62px;height:62px;border-radius:50%;background:var(--d);display:grid;place-items:center;font-weight:700;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:24px 4vw}h2{border-bottom:2px solid var(--y);margin-top:32px}
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sets button{border:0;border-top:5px solid var(--o);border-radius:0;text-align:left;color:var(--d);padding:10px 4px}
+.sets strong{display:block;font-size:1.5em}
+table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-bottom:1px solid #5c0a0a25}
+.exam{display:grid;grid-template-columns:1fr 250px;gap:32px}
+nav{position:sticky;top:110px;align-self:start;max-height:calc(100vh - 130px);overflow:auto;display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+nav a{text-align:center;text-decoration:none;color:var(--d);border-bottom:3px solid #5c0a0a25;font-size:14px}
+nav a.done{background:var(--o);color:#fff}nav a.flag{border-color:var(--y);box-shadow:inset 0 0 0 2px var(--y)}
+article{padding:18px 0;border-bottom:1px solid #5c0a0a30;scroll-margin-top:110px}article p{margin:0 0 8px;font-weight:600}
+label{display:block;padding:6px 10px;border-left:4px solid transparent;cursor:pointer}
+label:has(:checked){border-color:var(--o);background:#e85d0418}input{accent-color:var(--r);margin-right:8px}
+.ok{border-color:#15803d;background:#15803d1c}.bad{border-color:var(--r);background:#b91c1c1c;text-decoration:line-through}
+small{display:block;opacity:.8}.score{font-size:4em;font-weight:800;color:var(--r);line-height:1}
+@media(max-width:760px){.exam{display:block}nav{top:98px;background:var(--c);max-height:84px;grid-template-columns:repeat(10,1fr);z-index:1}article{scroll-margin-top:190px}header b{font-size:13px}header{gap:8px}}
+</style></head><body>
+<header><b>ATCO QUIZ<small id="sub">Ôn thi năng định không lưu</small></b><span id="tools"></span></header>
+<main id="app">Không đọc được data.js. Hãy để data.js cùng thư mục với index.html.</main>
+<script src="data.js"></script>
+<script>
+const $=s=>document.querySelector(s), app=$('#app');
+const RATINGS={ADC:'Aerodrome control',APP:'Approach procedural',APS:'Approach surveillance',APRC:'Precision radar',ACP:'Area procedural',ACS:'Area surveillance'};
+const byId=Object.fromEntries(BANK.map(q=>[q.id,q]));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('atco.'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('atco.'+k,JSON.stringify(v))}catch{alert('Trình duyệt không lưu được kết quả.')}};
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let rating=load('rating','ADC'), live=load('live',null), timer;
+const pool=()=>BANK.filter(q=>q.s===rating||!RATINGS[q.s]);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function randomSet(){
+  const all=pool(), quota={};
+  all.filter(q=>q.f===1).forEach(q=>quota[q.g]=(quota[q.g]||0)+1);
+  return shuffle(Object.entries(quota).flatMap(([g,n])=>shuffle(all.filter(q=>q.g===g)).slice(0,n)));
+}
+function start(n){
+  if(live&&!confirm('Bỏ bài đang làm dở để làm bài mới?'))return;
+  const qs=n?pool().filter(q=>q.f===n).sort((a,b)=>a.p-b.p):randomSet();
+  live={rating,name:n?'Đề '+n:'Đề ngẫu nhiên',ids:qs.map(q=>q.id),ans:{},flags:{},end:Date.now()+90*60e3};
+  save('live',live);exam();
+}
+function home(){
+  clearInterval(timer);$('#sub').textContent='Ôn thi năng định không lưu';
+  $('#tools').innerHTML=live?'<button class="main" onclick="exam()">Tiếp tục bài đang làm</button>':'';
+  const h=load('hist',[]);
+  app.innerHTML=`<p>Năng định: <select id="rt">${Object.entries(RATINGS).map(([k,v])=>`<option value="${k}" ${k===rating?'selected':''}>${k} – ${v}</option>`).join('')}</select><small>100 câu · 90 phút · 20 Air law + 50 kiến thức chung + 30 năng định</small></p>
+  <h2>10 bộ đề cố định</h2><div class="sets">${[...Array(10)].map((_,i)=>{const s=h.filter(x=>x.rating===rating&&x.name==='Đề '+(i+1)).map(x=>x.score);return `<button onclick="start(${i+1})"><strong>Đề ${i+1}</strong>${s.length?`Cao nhất ${Math.max(...s)}/100 · ${s.length} lần`:'Chưa làm'}</button>`}).join('')}</div>
+  <h2>Ôn tập ngẫu nhiên</h2><button class="main" onclick="start(0)">Tạo đề ngẫu nhiên đúng matrix</button>
+  <h2>Lịch sử làm bài</h2>${h.length?`<table>${h.map((x,i)=>`<tr><td>${new Date(x.t).toLocaleString('vi-VN')}<td>${x.rating} · ${x.name}<td><b>${x.score}/100</b><td>${x.used} phút<td><button onclick="review(${i})">Xem lại</button>`).reverse().join('')}</table>`:'Chưa có kết quả.'}`;
+  $('#rt').onchange=e=>{rating=e.target.value;save('rating',rating);home()};scrollTo(0,0);
+}
+const article=(id,i,inner)=>`<article id="q${i}"><p>${i+1}. ${esc(byId[id].q)}</p>${inner}</article>`;
+const grid=(cls)=>`<nav>${live.ids.map((id,i)=>`<a id="n${i}" href="#q${i}" class="${cls(id)}">${i+1}</a>`).join('')}</nav>`;
+function exam(){
+  clearInterval(timer);$('#sub').textContent=`${live.rating} · ${live.name}`;
+  $('#tools').innerHTML='<div id="clock"><span></span></div> <span id="count"></span> <button onclick="home()">Trang chủ</button> <button class="main" onclick="submit()">Nộp bài</button>';
+  app.innerHTML=`<div class="exam"><div>${live.ids.map((id,i)=>article(id,i,byId[id].o.map((o,j)=>`<label><input type="radio" name="${i}" value="${j}" ${live.ans[id]===j?'checked':''}>${'ABCD'[j]}. ${esc(o)}</label>`).join('')+`<button data-flag="${i}">⚑ Xem lại sau</button>`)).join('')}</div>${grid(id=>(id in live.ans?'done ':'')+(live.flags[id]?'flag':''))}</div>`;
+  const count=()=>$('#count').textContent=Object.keys(live.ans).length+'/100';
+  app.onchange=e=>{if(e.target.type!=='radio')return;const i=+e.target.name;live.ans[live.ids[i]]=+e.target.value;save('live',live);$('#n'+i).classList.add('done');count()};
+  app.onclick=e=>{const i=e.target.dataset.flag;if(i==null)return;const id=live.ids[i];live.flags[id]=!live.flags[id];save('live',live);$('#n'+i).classList.toggle('flag')};
+  const tick=()=>{const s=Math.max(0,Math.ceil((live.end-Date.now())/1000)),c=$('#clock');
+    c.style.setProperty('--p',s/54+'%');c.style.setProperty('--c2',s<300?'#B91C1C':s<900?'#E85D04':'#FACC15');
+    c.firstChild.textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+    if(!s)submit(true)};
+  count();timer=setInterval(tick,500);tick();scrollTo(0,0);
+}
+function submit(auto){
+  if(!auto&&!confirm(`Nộp bài? Còn ${100-Object.keys(live.ans).length} câu chưa trả lời.`))return;
+  clearInterval(timer);
+  const h=load('hist',[]);
+  h.push({t:Date.now(),rating:live.rating,name:live.name,ids:live.ids,ans:live.ans,score:live.ids.filter(id=>live.ans[id]===byId[id]?.k).length,used:Math.min(90,Math.ceil((Date.now()-live.end+90*60e3)/60e3))});
+  save('hist',h);live=null;save('live',null);review(h.length-1);
+}
+function review(n){
+  const x=load('hist',[])[n], ids=x.ids.filter(id=>byId[id]), ok=id=>x.ans[id]===byId[id].k;
+  $('#sub').textContent=`Kết quả ${x.rating} · ${x.name}`;
+  $('#tools').innerHTML='<button class="main" onclick="home()">Trang chủ</button>';
+  const sub={};ids.forEach(id=>{const k=RATINGS[byId[id].s]?'Năng định '+x.rating:byId[id].s;sub[k]??=[0,0];sub[k][0]+=ok(id);sub[k][1]++});
+  app.innerHTML=`<div class="score">${x.score}/100</div><p>Sai ${Object.keys(x.ans).length-x.score} · Bỏ trống ${100-Object.keys(x.ans).length} · Thời gian ${x.used} phút</p>
+  <table>${Object.entries(sub).map(([k,[a,b]])=>`<tr><td>${k}<td><meter value="${a}" max="${b}"></meter><td>${a}/${b}`).join('')}</table>
+  <p><label><input type="checkbox" id="wrong">Chỉ xem câu sai và bỏ trống</label></p>
+  <div id="list">${ids.map((id,i)=>{const q=byId[id];return article(id,i,`<small>${ok(id)?'✔ Đúng':id in x.ans?'✘ Sai':'○ Bỏ trống'} · ${id}</small>`+q.o.map((o,j)=>`<label class="${j===q.k?'ok':j===x.ans[id]?'bad':''}">${'ABCD'[j]}. ${esc(o)}</label>`).join('')+`<small>${esc(q.e)}<br>${esc(q.ref)}</small>`).replace('<article',`<article data-ok="${+ok(id)}"`)}).join('')}</div>`;
+  app.onchange=e=>{if(e.target.id==='wrong')document.querySelectorAll('[data-ok="1"]').forEach(a=>a.hidden=e.target.checked)};
+  app.onclick=null;scrollTo(0,0);
+}
+if(live){rating=live.rating;live.end>Date.now()?exam():submit(true)}else home();
+</script></body></html>
